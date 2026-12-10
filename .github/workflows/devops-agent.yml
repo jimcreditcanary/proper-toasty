@@ -1,0 +1,37 @@
+# Put this at .github/workflows/devops-agent.yml in the project repo,
+# alongside .github/devops-agent.json (see examples/devops-agent.json).
+name: DevOps agent
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # triage every 6 hours
+    - cron: "41 7 * * 1"     # Monday morning: triage + proactive pass
+  workflow_dispatch:
+    inputs:
+      collect_only:
+        description: "Only collect and show the digest"
+        type: boolean
+        default: false
+      proactive:
+        description: "Also run the proactive hardening pass"
+        type: boolean
+        default: false
+
+concurrency:
+  group: devops-agent
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  agent:
+    uses: jimcreditcanary/devops-agent/.github/workflows/run.yml@main
+    with:
+      install_command: npm ci --prefer-offline --no-audit
+      collect_only: ${{ inputs.collect_only == true }}
+      proactive: ${{ inputs.proactive == true || github.event.schedule == '41 7 * * 1' }}
+    secrets: inherit

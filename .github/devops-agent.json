@@ -1,0 +1,92 @@
+{
+  "$comment": "Project config for the DevOps agent (jimcreditcanary/devops-agent). Secrets live in GitHub Actions secrets, never here.",
+  "project_name": "proper-toasty",
+  "default_branch": "main",
+  "sentry": {
+    "enabled": true,
+    "api_host": "https://sentry.io",
+    "org": "REPLACE_WITH_SENTRY_ORG_SLUG",
+    "project": "REPLACE_WITH_SENTRY_PROJECT_SLUG",
+    "environment": "production",
+    "stats_period": "24h",
+    "sort": "freq",
+    "min_events_in_period": 1,
+    "max_issues": 10,
+    "$comment": "Sentry is configured via @sentry/nextjs (sentry.*.config.ts). Fill in the org/project slugs from the Sentry project URL; set api_host to the EU API host if the org is EU-hosted."
+  },
+  "posthog": {
+    "enabled": false,
+    "api_host": "https://eu.posthog.com",
+    "project_id": "REPLACE_WITH_POSTHOG_PROJECT_ID",
+    "date_from": "-24h",
+    "min_occurrences": 1,
+    "max_issues": 10,
+    "$comment": "posthog-node here is product analytics only (src/lib/analytics.ts); exceptions are not captured to PostHog, so error-tracking has nothing to return. Enable if that changes."
+  },
+  "triage": {
+    "max_signals_per_run": 6,
+    "max_fixes_per_run": 3
+  },
+  "escalation": {
+    "$comment": "A needs-human finding is escalated (issue + optional Slack) only if critical. Critical = payments, auth, data loss, security, PII exposure, core-flow outage, or impact at/above these numbers. Everything else is journaled.",
+    "min_users": 5,
+    "min_events": 50
+  },
+  "proactive": {
+    "$comment": "Weekly preventive PR when the journal shows a repeating pattern.",
+    "enabled": true,
+    "min_evidence": 3
+  },
+  "journal": {
+    "$comment": "How journaled (defer/noise) items come back: when they grow this many times, or after this many days.",
+    "resurface_multiplier": 5,
+    "resurface_after_days": 14,
+    "confirm_fixed_after_hours": 48,
+    "max_entries_to_load": 40,
+    "recent_entries_in_digest": 3
+  },
+  "fix_policy": {
+    "mode": "pr",
+    "$mode_options": "pr = open a PR and stop. pr-automerge = also enable GitHub auto-merge (squash) on low-risk PRs once CI passes; only safe with 'Allow auto-merge' on and branch protection requiring CI.",
+    "protected_paths": [
+      "supabase/migrations/**",
+      "supabase/scripts/**",
+      "supabase/seeds/**",
+      "src/app/api/webhook/**",
+      "src/app/api/bill/**",
+      "src/app/api/auth/**",
+      "src/app/api/admin/**",
+      "src/lib/stripe.ts",
+      "src/lib/billing/**",
+      "src/lib/installer-billing/**",
+      "src/lib/supabase/**",
+      "src/lib/api-auth.ts",
+      "src/lib/auth/**",
+      "src/lib/installer-auth/**",
+      "src/middleware.ts",
+      "src/proxy.ts",
+      "sentry.client.config.ts",
+      "sentry.server.config.ts",
+      "sentry.edge.config.ts",
+      ".github/**",
+      "vercel.json",
+      "next.config.ts"
+    ],
+    "never_modify": [
+      "package-lock.json",
+      "eslint.config.mjs",
+      "tsconfig.json"
+    ],
+    "verification_commands": [
+      "npx tsc --noEmit",
+      "npm test",
+      "npm run lint"
+    ],
+    "$verification_note": "Matches .github/workflows/ci.yml (lint, typecheck, test all gate PRs here)."
+  },
+  "github": {
+    "label": "devops-agent",
+    "journal_label": "devops-agent:journal",
+    "branch_prefix": "devops-agent/"
+  }
+}
