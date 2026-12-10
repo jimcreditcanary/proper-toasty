@@ -16,6 +16,10 @@ on:
         description: "Also run the proactive hardening pass"
         type: boolean
         default: false
+      discover:
+        description: "List Sentry/PostHog identifiers the tokens can see, then stop"
+        type: boolean
+        default: false
 
 concurrency:
   group: devops-agent
@@ -33,5 +37,6 @@ jobs:
     with:
       install_command: npm ci --prefer-offline --no-audit
       collect_only: ${{ inputs.collect_only == true }}
+      discover: ${{ inputs.discover == true }}
       proactive: ${{ inputs.proactive == true || github.event.schedule == '41 7 * * 1' }}
     secrets: inherit
