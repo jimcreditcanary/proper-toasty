@@ -1,13 +1,15 @@
 "use client";
 
-// Global error boundary. Catches unexpected runtime errors thrown
-// during render. Sentry reports separately via the Sentry SDK
-// (Sentry.init in the Sentry setup wires this up automatically).
+// Route error boundary (inside the root layout). Catches unexpected runtime
+// errors thrown during render. Errors that reach this boundary are reported
+// to Sentry by the browser SDK (initialised in instrumentation-client.ts)
+// via Next's error reporting hooks; global-error.tsx covers the root layout.
 //
 // CRITICAL: Next.js requires error.tsx to be a Client Component
 // (the "use client" above) — error boundaries are runtime-only.
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { Home, RefreshCw } from "lucide-react";
 
@@ -18,10 +20,9 @@ interface ErrorPageProps {
 
 export default function GlobalError({ error, reset }: ErrorPageProps) {
   useEffect(() => {
-    // Sentry's Next.js integration auto-captures errors that reach
-    // this boundary, so we just log to console for dev. Production
-    // captures happen via the Sentry SDK's React error-boundary
-    // integration.
+    // Explicit capture: cheap, and makes the report independent of which
+    // Next/Sentry hook fires first. Sentry de-duplicates identical events.
+    Sentry.captureException(error);
     if (process.env.NODE_ENV !== "production") {
       console.error("[error.tsx]", error);
     }

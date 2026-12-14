@@ -6,6 +6,7 @@
 // signal, easily under the free tier even at 100%.
 
 import * as Sentry from "@sentry/nextjs";
+import { scrubEvent } from "@/lib/sentry-scrub";
 
 const dsn = process.env.SENTRY_DSN;
 
@@ -17,6 +18,9 @@ if (dsn) {
     // 5% transactions on server side — most server work is short
     // request handlers, no need for a high sample.
     tracesSampleRate: 0.05,
+    // Belt and braces on top of sendDefaultPii: strip emails and phone numbers
+    // from messages and drop request bodies, headers and cookies.
+    beforeSend: (event) => scrubEvent(event),
     // Strip PII; we don't want homeowner emails / addresses landing
     // in Sentry (privacy + compliance + breach surface area).
     sendDefaultPii: false,
