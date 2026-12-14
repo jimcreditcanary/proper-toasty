@@ -130,6 +130,13 @@ Both no-op silently when env vars are unset, so dev / preview without
 secrets continues to work fine.
 
 **Sentry** (errors + perf). Free tier: 5K errors/mo, 10K perf events/mo.
+Wiring: `instrumentation.ts` loads `sentry.server.config.ts` /
+`sentry.edge.config.ts` and exports `onRequestError`;
+`instrumentation-client.ts` loads `sentry.client.config.ts` for the browser.
+All three configs run `beforeSend` through `src/lib/sentry-scrub.ts`
+(emails/phones redacted, request bodies/headers/cookies/user dropped).
+`src/app/global-error.tsx` covers root-layout errors. Don't delete the
+instrumentation files: without them the configs are never imported.
 - `SENTRY_DSN` — server-side reporting
 - `NEXT_PUBLIC_SENTRY_DSN` — browser reporting (same DSN, exposed)
 - `SENTRY_AUTH_TOKEN` — for source-map upload at build time
