@@ -13,6 +13,8 @@ const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 if (dsn) {
   Sentry.init({
     dsn,
+    // NEXT_PUBLIC_VERCEL_ENV is inlined from VERCEL_ENV by next.config.ts
+    // (`env`), so this matches the server/edge configs on every deploy.
     environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? "development",
     // 100% of errors. Free tier headroom is plenty.
     sampleRate: 1.0,
