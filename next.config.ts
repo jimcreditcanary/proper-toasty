@@ -17,6 +17,15 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Inline the deploy environment into the client bundle at build time.
+  // Vercel always sets VERCEL_ENV for the build, but only exposes
+  // NEXT_PUBLIC_VERCEL_ENV when "Automatically expose System Environment
+  // Variables" is on. Without this, browser Sentry events were tagged
+  // "development" in production and the devops hub's production filter
+  // dropped them.
+  env: {
+    NEXT_PUBLIC_VERCEL_ENV: process.env.VERCEL_ENV ?? process.env.NEXT_PUBLIC_VERCEL_ENV ?? "development",
+  },
   // Inline above-the-fold critical CSS into the HTML response,
   // defer the rest. Without this, Next ships every page's CSS as
   // a render-blocking <link rel="stylesheet">, which PSI flagged
