@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { getBuildingInsights } from "@/lib/services/solar";
 import { getEpc } from "@/lib/services/epc";
 import { getPvgisYield } from "@/lib/services/pvgis";
@@ -42,6 +43,9 @@ function pickBestRoofSegment(segments: RoofSegment[]): RoofSegment | null {
 }
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "analyse", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await req.json();

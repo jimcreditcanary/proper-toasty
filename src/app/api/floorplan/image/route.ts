@@ -1,48 +1,36 @@
 import { NextResponse } from "next/server";
+import { denyUnlessFloorplanOwner } from "@/lib/floorplan/image-access";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { signedReadUrl } from "@/lib/services/floorplan";
 
 // GET /api/floorplan/image?key=<objectKey>
 //
-// Proxies the Supabase signed URL so the client can render the private-
-// bucket image inside an <img> tag without handling signed URL expiry.
-// The private bucket + 90-day retention policy lives unchanged behind
-// this; this endpoint is just a short-lived re-signer.
+// Streams a private floorplan to the browser. The key must be one this
+// app issued, and the caller must be the uploader (httpOnly cookie),
+// the owning user, the installer on the lead, or an admin.
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const objectKey = url.searchParams.get("key");
-  if (!objectKey) {
-    return NextResponse.json({ error: "Missing key" }, { status: 400 });
-  }
-  // Keep the path contained — key should look like anon-uploads/<id>/...
-  // Refuse traversal attempts.
-  if (objectKey.includes("..") || objectKey.startsWith("/")) {
-    return NextResponse.json({ error: "Invalid key" }, { status: 400 });
-  }
+  const limited = enforceRateLimit(req, "floorplan-image", PAID_ROUTE_LIMITS.floorplanImage);
+  if (limited) return limited;
+
+  const objectKey = new URL(req.url).searchParams.get("key") ?? "";
+  const denied = await denyUnlessFloorplanOwner(req, objectKey);
+  if (denied) return denied;
 
   let signed: string;
   try {
     signed = await signedReadUrl(objectKey, 300);
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "Could not sign URL",
-        details: err instanceof Error ? err.message : String(err),
-      },
-      { status: 404 },
-    );
+    console.error("[floorplan/image] sign failed", err instanceof Error ? err.name : "error");
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // Stream the image through — keeps the signed URL server-side.
   try {
     const upstream = await fetch(signed);
     if (!upstream.ok) {
-      return NextResponse.json(
-        { error: "Upstream error", status: upstream.status },
-        { status: 502 },
-      );
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
     const bytes = await upstream.arrayBuffer();
     const contentType = upstream.headers.get("content-type") ?? "image/jpeg";
@@ -50,18 +38,11 @@ export async function GET(req: Request) {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        // Images are effectively immutable (object key = storage path).
-        // 5 min cache is plenty for the editor session.
         "Cache-Control": "private, max-age=300",
       },
     });
   } catch (err) {
-    return NextResponse.json(
-      {
-        error: "Fetch failed",
-        details: err instanceof Error ? err.message : String(err),
-      },
-      { status: 502 },
-    );
+    console.error("[floorplan/image] fetch failed", err instanceof Error ? err.name : "error");
+    return NextResponse.json({ error: "Could not load image" }, { status: 502 });
   }
 }

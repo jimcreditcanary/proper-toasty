@@ -8,12 +8,13 @@
 // the user proceed even if Claude couldn't parse anything; the
 // report just won't have the labelled-rooms section populated.
 //
-// No auth gate: this endpoint is reachable from anonymous wizard
-// sessions. The objectKey is enough — only floorplans we issued
-// a signed URL for can be read.
+// Anonymous wizard sessions are allowed when the upload cookie matches
+// the object key. Anyone else needs to own the check or the lead.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { denyUnlessFloorplanOwner } from "@/lib/floorplan/image-access";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { extractFloorplanMetrics } from "@/lib/services/floorplan-metrics";
 
 export const runtime = "nodejs";
@@ -24,6 +25,9 @@ const RequestSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "floorplan-extract", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let raw: unknown;
   try {
     raw = await req.json();
@@ -38,6 +42,9 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+
+  const denied = await denyUnlessFloorplanOwner(req, parsed.data.objectKey);
+  if (denied) return denied;
 
   const result = await extractFloorplanMetrics(parsed.data.objectKey);
 

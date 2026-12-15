@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { attachFloorplanKeyCookie } from "@/lib/floorplan/image-access";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { ALLOWED_MIME, MAX_BYTES, uploadFloorplan } from "@/lib/services/floorplan";
 
 export const runtime = "nodejs";
@@ -8,6 +10,9 @@ export const runtime = "nodejs";
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "floorplan-upload", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -34,7 +39,9 @@ export async function POST(req: Request) {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const { objectKey } = await uploadFloorplan(bytes, file.type);
-    return NextResponse.json({ objectKey, bytes: bytes.byteLength });
+    const res = NextResponse.json({ objectKey, bytes: bytes.byteLength });
+    attachFloorplanKeyCookie(res, req, objectKey);
+    return res;
   } catch (err) {
     console.error("floorplan upload error", err);
     return NextResponse.json({ error: "Upload failed" }, { status: 500 });

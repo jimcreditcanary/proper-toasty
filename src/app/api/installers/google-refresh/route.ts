@@ -20,6 +20,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   fetchGoogleReviewsForInstaller,
@@ -78,6 +79,9 @@ async function processOne(
 }
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "google-refresh", PAID_ROUTE_LIMITS.googleRefresh);
+  if (limited) return limited;
+
   let raw: unknown;
   try {
     raw = await req.json();

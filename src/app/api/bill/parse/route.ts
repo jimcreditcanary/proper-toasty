@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { parseBill } from "@/lib/services/claude-bill";
 import type { BillParseResponse } from "@/lib/schemas/bill";
 
@@ -9,6 +10,9 @@ const ALLOWED = new Set(["image/jpeg", "image/png", "application/pdf"]);
 const MAX_BYTES = 12 * 1024 * 1024; // 12 MB — PDFs are heavier than resized images
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "bill-parse", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let form: FormData;
   try {
     form = await req.formData();

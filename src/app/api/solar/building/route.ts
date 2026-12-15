@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { getBuildingInsights } from "@/lib/services/solar";
 
 export const runtime = "nodejs";
@@ -10,6 +11,9 @@ const RequestSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "solar-building", PAID_ROUTE_LIMITS.solar);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await req.json();
