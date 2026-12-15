@@ -142,7 +142,6 @@ export function CheckWizardProvider({
 
   useEffect(() => {
     if (disablePersistence) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration flag
       setHydrated(true);
       return;
     }
