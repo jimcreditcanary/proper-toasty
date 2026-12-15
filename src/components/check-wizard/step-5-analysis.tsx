@@ -48,7 +48,6 @@ export function Step5Analysis() {
       return;
     }
     firedRef.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot kick-off
     setStage("running");
 
     fetch("/api/analyse", {
