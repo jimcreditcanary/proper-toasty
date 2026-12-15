@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { buildStaticMapUrl } from "@/lib/services/staticmaps";
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
+  const limited = enforceRateLimit(req, "imagery-satellite", PAID_ROUTE_LIMITS.imagery);
+  if (limited) return limited;
+
   const url = new URL(req.url);
   const lat = Number(url.searchParams.get("lat"));
   const lng = Number(url.searchParams.get("lng"));

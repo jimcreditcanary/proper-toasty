@@ -19,6 +19,8 @@
 
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
+import { attachFloorplanKeyCookie } from "@/lib/floorplan/image-access";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   ALLOWED_MIME,
@@ -50,7 +52,10 @@ interface UploadFail {
   error: string;
 }
 
-export async function POST(req: Request): Promise<NextResponse<UploadOk | UploadFail>> {
+export async function POST(req: Request): Promise<NextResponse> {
+  const limited = enforceRateLimit(req, "upload-floorplan", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let formData: FormData;
   try {
     formData = await req.formData();
@@ -126,7 +131,7 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
     // missing-column errors are diagnosable in the browser without
     // having to grep Vercel logs. Postgres errors are operator-
     // facing and don't leak user data.
-    return NextResponse.json<UploadFail>(
+    const insertFail = NextResponse.json<UploadFail>(
       {
         ok: false,
         error: insertErr?.message
@@ -135,6 +140,8 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
       },
       { status: 500 },
     );
+    attachFloorplanKeyCookie(insertFail, req, objectKey);
+    return insertFail;
   }
 
   // 3. Run the extract. This is the slow leg (~15-25s Sonnet
@@ -160,7 +167,7 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
         completed_at: new Date().toISOString(),
       })
       .eq("id", row.id);
-    return NextResponse.json<UploadFail>(
+    const extractFail = NextResponse.json<UploadFail>(
       {
         ok: false,
         id: row.id,
@@ -172,6 +179,8 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
       },
       { status: 502 },
     );
+    attachFloorplanKeyCookie(extractFail, req, objectKey);
+    return extractFail;
   }
 
   // 4. Update the row with the outcome. Either way write the model
@@ -201,7 +210,7 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
       error: result.error,
     });
 
-    return NextResponse.json<UploadFail>(
+    const unreadable = NextResponse.json<UploadFail>(
       {
         ok: false,
         id: row.id,
@@ -211,6 +220,8 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
       },
       { status: 422 },
     );
+    attachFloorplanKeyCookie(unreadable, req, objectKey);
+    return unreadable;
   }
 
   await admin
@@ -225,9 +236,11 @@ export async function POST(req: Request): Promise<NextResponse<UploadOk | Upload
     })
     .eq("id", row.id);
 
-  return NextResponse.json<UploadOk>({
+  const ok = NextResponse.json<UploadOk>({
     ok: true,
     id: row.id,
     status: "complete",
   });
+  attachFloorplanKeyCookie(ok, req, objectKey);
+  return ok;
 }

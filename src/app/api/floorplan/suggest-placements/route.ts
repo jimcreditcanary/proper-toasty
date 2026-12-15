@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { denyUnlessFloorplanOwner } from "@/lib/floorplan/image-access";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import {
   DoorSchema,
   OutdoorZoneSchema,
@@ -38,6 +40,9 @@ const RequestSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "floorplan-suggest", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let raw: unknown;
   try {
     raw = await req.json();
@@ -51,6 +56,9 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+
+  const denied = await denyUnlessFloorplanOwner(req, parsed.data.objectKey);
+  if (denied) return denied;
 
   const result: SuggestPlacementsResult = await suggestPlacements(parsed.data);
   return NextResponse.json(result);

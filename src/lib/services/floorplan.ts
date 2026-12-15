@@ -56,6 +56,11 @@ export async function signedReadUrl(
   objectKey: string,
   expiresInSeconds = 300
 ): Promise<string> {
+  // Keep this in sync with FLOORPLAN_OBJECT_KEY in image-access.ts.
+  // Ownership is enforced by the route that calls this.
+  if (!/^anon-uploads\/[0-9a-f]{32}\/\d+-floorplan\.(jpg|png)$/.test(objectKey)) {
+    throw new Error("Invalid floorplan key");
+  }
   const admin = createAdminClient();
   const { data, error } = await admin.storage
     .from(BUCKET)

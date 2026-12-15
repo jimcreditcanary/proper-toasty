@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import {
   lookupAddressesByPostcode as lookupViaPostcoder,
   postcoderConfigured,
@@ -209,6 +210,9 @@ function numberOrNull(v: unknown): number | null {
 }
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "address-lookup", PAID_ROUTE_LIMITS.address);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await req.json();

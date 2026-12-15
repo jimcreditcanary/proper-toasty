@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { enforceRateLimit, PAID_ROUTE_LIMITS } from "@/lib/http/rate-limit";
 import { detectOutdoorSpace } from "@/lib/services/satellite-outdoor";
 
 // POST /api/floorplan/analyse
@@ -29,6 +30,9 @@ export interface FloorplanAnalyseResponse {
 }
 
 export async function POST(req: Request) {
+  const limited = enforceRateLimit(req, "floorplan-analyse", PAID_ROUTE_LIMITS.claude);
+  if (limited) return limited;
+
   let raw: unknown;
   try {
     raw = await req.json();
