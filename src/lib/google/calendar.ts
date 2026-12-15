@@ -123,11 +123,10 @@ export function normalisePrivateKey(raw: string): string {
 }
 
 /**
- * Lightweight introspection of the configured private key for the
- * /api/_debug/calendar-auth endpoint. Never includes any actual key
- * material — only counts and the leading / trailing 30 characters of
- * the literal PEM markers (which are publicly known and present in
- * every key).
+ * Lightweight introspection of a Google service-account private key.
+ * Never includes any actual key material — only counts and whether
+ * the literal PEM markers (public, present in every key) are there.
+ * Used by the calendar unit tests.
  */
 export function describePrivateKeyShape(raw: string): {
   rawLength: number;
