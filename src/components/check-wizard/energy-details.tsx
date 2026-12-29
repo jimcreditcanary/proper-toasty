@@ -39,6 +39,14 @@ interface EnergyDetailsProps {
   gas: FuelTariff | null;
   gasRequired: boolean;
   onChange: (patch: { electricityTariff?: FuelTariff | null; gasTariff?: FuelTariff | null }) => void;
+  /** Called when the user selects "I don't use gas" on the gas supplier
+   *  dropdown. Parent should flip currentHeatingFuel to a non-gas value
+   *  (collapsing the gas section via gasRequired) and clear gasTariff. */
+  onNoGas?: () => void;
+  /** Called when the user wants to re-enable the gas section after
+   *  previously selecting "I don't use gas". Shown only when gasRequired
+   *  is false and onNoGas is wired (i.e. we know we can flip it back). */
+  onUsesGas?: () => void;
 }
 
 export function EnergyDetailsCard({
@@ -46,6 +54,8 @@ export function EnergyDetailsCard({
   gas,
   gasRequired,
   onChange,
+  onNoGas,
+  onUsesGas,
 }: EnergyDetailsProps) {
   const [uploadState, setUploadState] = useState<UploadState>({ kind: "idle" });
   const [dragOver, setDragOver] = useState(false);
@@ -252,7 +262,18 @@ export function EnergyDetailsCard({
               fuel="gas"
               value={gas}
               onChange={(v) => onChange({ gasTariff: v })}
+              onNoGas={onNoGas}
             />
+          )}
+          {!gasRequired && onNoGas && onUsesGas && (
+            <button
+              type="button"
+              onClick={onUsesGas}
+              className="text-xs text-coral hover:underline font-medium inline-flex items-center gap-1"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              I do use gas after all
+            </button>
           )}
         </div>
       )}
@@ -267,14 +288,18 @@ export function EnergyDetailsCard({
 
 // ─── per-fuel form ──────────────────────────────────────────────────────────
 
+const NO_GAS_SENTINEL = "__no_gas__";
+
 function FuelDetailForm({
   fuel,
   value,
   onChange,
+  onNoGas,
 }: {
   fuel: Fuel;
   value: FuelTariff | null;
   onChange: (v: FuelTariff | null) => void;
+  onNoGas?: () => void;
 }) {
   const fallbackBands = fuel === "electricity" ? ELECTRICITY_BANDS : GAS_BANDS;
   const icon = fuel === "electricity" ? <Zap className="w-4 h-4" /> : <Flame className="w-4 h-4" />;
@@ -378,7 +403,13 @@ function FuelDetailForm({
             required
             aria-required="true"
             value={t.provider ?? ""}
-            onChange={(e) => setProvider(e.target.value || null)}
+            onChange={(e) => {
+              if (e.target.value === NO_GAS_SENTINEL && onNoGas) {
+                onNoGas();
+                return;
+              }
+              setProvider(e.target.value || null);
+            }}
             className="w-full h-10 px-3 rounded-lg border border-[var(--border)] bg-white text-sm text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:border-transparent appearance-none"
             style={{
               backgroundImage:
@@ -390,6 +421,9 @@ function FuelDetailForm({
             }}
           >
             <option value="">Select provider…</option>
+            {fuel === "gas" && onNoGas && (
+              <option value={NO_GAS_SENTINEL}>I don&rsquo;t use gas</option>
+            )}
             {UK_ENERGY_PROVIDERS.map((p) => (
               <option key={p} value={p}>
                 {p}

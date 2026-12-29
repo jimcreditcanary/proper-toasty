@@ -205,6 +205,15 @@ export function Step3Questions() {
           gas={state.gasTariff}
           gasRequired={gasRequired}
           onChange={(patch) => update(patch)}
+          onNoGas={() =>
+            update({
+              currentHeatingFuel: "electric" satisfies HeatingFuel,
+              gasTariff: null,
+            })
+          }
+          onUsesGas={() =>
+            update({ currentHeatingFuel: "gas" satisfies HeatingFuel })
+          }
         />
 
         <p className="text-xs text-[var(--muted-brand)] leading-relaxed px-1">
